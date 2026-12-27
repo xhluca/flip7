@@ -29,7 +29,7 @@ export function parseBackup(text) {
     const players = g.players.map(p => ({ id: id(p.id), name: String(p.name).slice(0, 20), c: int(p.c, 0, 7) }));
     if (!players.length || players.length > 18) throw new Error('bad players');
     const round = r => Object.fromEntries(players.filter(p => r[p.id]).map(p => [p.id, entry(r[p.id])]));
-    return { id: id(g.id), created: int(g.created, 0, 9e15), updated: int(g.updated, 0, 9e15), target: int(g.target, 1, 9999),
+    return { id: id(g.id), created: int(g.created, 0, 9e15), updated: int(g.updated, 0, 9e15), target: int(g.target, 1, 9999), shift: int(g.shift ?? 0, 0, 17),
       players, rounds: g.rounds.map(round), draft: round(g.draft || {}) };
   });
 }

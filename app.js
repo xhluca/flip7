@@ -9,7 +9,8 @@ const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 const day = t => new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 const icon = {
   back: '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>', more: '<svg viewBox="0 0 24 24"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg>',
-  x: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>', erase: '<svg viewBox="0 0 24 24"><path d="M9 5h11v14H9l-6-7zM12 9.5l5 5M17 9.5l-5 5"/></svg>', up: '<svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg>',
+  grip: '<svg viewBox="0 0 24 24"><path d="M5 8h14M5 12h14M5 16h14"/></svg>',
+  x: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>', erase: '<svg viewBox="0 0 24 24"><path d="M9 5h11v14H9l-6-7zM12 9.5l5 5M17 9.5l-5 5"/></svg>',
 };
 
 let games = new Map(), saved = Promise.resolve();
@@ -77,22 +78,31 @@ function known() {
   }
   return [...c.values()].sort((a, b) => b.n - a.n).map(v => v.name);
 }
-const has = n => setup.names.some(x => x.toLowerCase() === n.toLowerCase());
+const has = n => setup.names.some(x => x.name.toLowerCase() === n.toLowerCase());
+const seats = (list, removable) => `<p class="hint">Drag to match how you sit around the table. ${removable ? 'The first player deals first, then dealing moves down the list.' : 'Dealing moves down the list each round.'}</p>
+  <ol class="seats">${list.map((p, i) => `<li>${badge(p)}<b class="grow">${esc(p.name)}</b>
+    ${removable ? `<button class="ic" data-do="drop" data-i="${i}" aria-label="Remove ${esc(p.name)}">${icon.x}</button>` : p.deals ? '<em>Dealer</em>' : ''}<button class="ic grip" data-do="grip" data-i="${i}" aria-label="Move ${esc(p.name)}, use the up and down arrow keys">${icon.grip}</button></li>`).join('')}</ol>`;
+function order(g) {
+  const d = dealerAt(g);
+  return `<section class="screen">${bar('Seating order', '', `/g/${g.id}`)}<div class="scroll">${seats(g.players.map((p, i) => ({ ...p, deals: i === d })), false)}</div>
+    <footer><button class="go" data-do="up" data-to="/g/${g.id}">Done</button></footer></section>`;
+}
 function newGame() {
   const rest = known().filter(n => !has(n)).slice(0, 16), n = setup.names.length;
   return `<section class="screen">${bar('New game')}<div class="scroll">
     <form id="add"><input id="name" maxlength="20" placeholder="Player name" autocomplete="off" autocapitalize="words" enterkeyhint="done" aria-label="Player name"><button>Add</button></form>
     ${rest.length ? `<div class="chips">${rest.map(x => `<button data-do="pick" data-name="${esc(x)}">${esc(x)}</button>`).join('')}</div>` : ''}
-    ${n ? `<h2>Seating order</h2><ol class="seats">${setup.names.map((x, i) => `<li>${badge({ name: x, c: i % 8 })}<b class="grow">${esc(x)}</b>
-      ${i ? `<button class="ic" data-do="raise" data-i="${i}" aria-label="Move ${esc(x)} up">${icon.up}</button>` : ''}<button class="ic" data-do="drop" data-i="${i}" aria-label="Remove ${esc(x)}">${icon.x}</button></li>`).join('')}</ol>` : ''}
+    ${n ? `<h2>Seating order</h2>${seats(setup.names, true)}` : ''}
     <h2>Play to</h2><div class="tabs">${[100, 200, 300].map(t => `<button data-do="target" data-t="${t}" aria-pressed="${setup.target === t}">${t}</button>`).join('')}</div>
   </div><footer><button class="go" data-do="start" ${n < 2 ? 'disabled' : ''}>${n < 2 ? 'Add at least 2 players' : `Start with ${n} players`}</button></footer></section>`;
 }
 
+// The deal passes one seat each round; shift keeps the dealer the same person when seats change mid-game.
+const dealerAt = g => (g.rounds.length + (g.shift || 0)) % g.players.length;
 function board(g) {
-  const r = result(g), n = g.rounds.length, dealer = g.players[n % g.players.length], started = Object.keys(g.draft).length > 0;
+  const r = result(g), n = g.rounds.length, dealer = g.players[dealerAt(g)], started = Object.keys(g.draft).length > 0;
   const rows = r.standings.map(({ p, t }, i) => {
-    const e = g.draft[p.id], st = r.winner ? '' : e && e.done ? (e.bust ? '<em class="bust">Bust</em>' : `<em class="${isFlip7(e) ? 'f7' : ''}">+${score(e)}</em>`) : dealer.id === p.id ? '<em class="deal">Deals</em>' : '';
+    const e = g.draft[p.id], st = r.winner ? '' : e && e.done ? (e.bust ? '<em class="bust">Bust</em>' : `<em class="${isFlip7(e) ? 'f7' : ''}">+${score(e)}</em>`) : dealer.id === p.id ? '<em class="deal">Dealer</em>' : '';
     const inner = `${badge(p)}<span class="grow"><span class="nm"><b>${esc(p.name)}</b>${st}</span><span class="track"><i class="c${p.c}" style="width:${Math.min(100, 100 * t / g.target)}%"></i></span></span><span class="num">${t}</span>`;
     return `<li class="${r.winner && !i ? 'first' : ''}">${r.winner ? `<div class="prow">${inner}</div>` : `<button class="prow" data-go="/g/${g.id}/${n}/${p.id}">${inner}</button>`}</li>`;
   }).join('');
@@ -103,13 +113,13 @@ function board(g) {
   return `<section class="screen">${bar(r.winner ? 'Final score' : `Round ${n + 1}`, `<button class="ic" data-do="menu" aria-label="Game options">${icon.more}</button>`)}
     <div class="scroll">${head}<ol class="list players">${rows}</ol>${table}</div>
     <footer>${r.winner ? '<button class="go" data-do="rematch">Play again</button>' : `<button class="go" data-do="play">${started ? 'Continue' : 'Score'} round ${n + 1}</button>`}</footer>
-    <dialog id="menu"><button data-do="undo" ${n ? '' : 'disabled'}>Undo last round</button><button data-do="delete" class="bust">Delete game</button><button data-do="close">Cancel</button></dialog></section>`;
+    <dialog id="menu">${r.winner ? '' : `<button data-go="/g/${g.id}/order">Change seating order</button>`}<button data-do="undo" ${n ? '' : 'disabled'}>Undo last round</button><button data-do="delete" class="bust">Delete game</button><button data-do="close">Cancel</button></dialog></section>`;
 }
 
 const entryOf = (g, i, pid) => (i < g.rounds.length ? g.rounds[i][pid] : g.draft[pid]) || blank();
 const nextUp = (g, pid) => {
   // Play starts left of the dealer.
-  const k = g.players.length, from = pid ? g.players.findIndex(p => p.id === pid) : g.rounds.length % k;
+  const k = g.players.length, from = pid ? g.players.findIndex(p => p.id === pid) : dealerAt(g);
   for (let j = 1; j <= k; j++) { const p = g.players[(from + j) % k]; if (!(g.draft[p.id] || {}).done && p.id !== pid) return p; }
   return null;
 };
@@ -137,7 +147,7 @@ function render() {
   if (a === 'new') html = newGame();
   else if (a === 'g' && g) {
     const p = pid && g.players.find(q => q.id === pid);
-    html = p && +i >= 0 && +i <= g.rounds.length ? entry(g, +i, p) : board(g);
+    html = i === 'order' && !result(g).winner ? order(g) : p && +i >= 0 && +i <= g.rounds.length ? entry(g, +i, p) : board(g);
   } else html = home();
   $app.innerHTML = html;
   const sc = $app.querySelector('.scroll'), st = $app.querySelector('.strip');
@@ -168,10 +178,11 @@ function addName(name) {
   if (!name) return;
   if (has(name)) return toast(`${name} is already in`);
   if (setup.names.length >= 18) return toast('18 players is the most');
-  setup.names.push(name);
+  let c = 0; while (c < 7 && setup.names.some(p => p.c === c)) c++;
+  setup.names.push({ name, c: setup.names.length < 8 ? c : setup.names.length % 8 });
 }
 function create(names, target) {
-  const g = { id: uid(), created: Date.now(), updated: 0, target, players: names.map((name, i) => ({ id: 'p' + i, name, c: i % 8 })), rounds: [], draft: {} };
+  const g = { id: uid(), created: Date.now(), updated: 0, target, players: names.map(({ name, c }, i) => ({ id: 'p' + i, name, c })), rounds: [], draft: {} };
   save(g); navigator.storage?.persist?.(); return g;
 }
 const touch = e => { e.bust = false; e.typed = null; };
@@ -180,7 +191,7 @@ const act = {
   tab: d => { tab = d.tab; render(); },
   pick: d => { addName(d.name); render(); },
   drop: d => { setup.names.splice(+d.i, 1); render(); },
-  raise: d => { const i = +d.i, n = setup.names; [n[i - 1], n[i]] = [n[i], n[i - 1]]; render(); },
+  grip: () => toast('Hold the handle and drag up or down'),
   target: d => { setup.target = +d.t; render(); },
   start: () => { const g = create(setup.names, setup.target); setup = { names: [], target: g.target }; swap('/g/' + g.id); },
   play: () => { const g = games.get(route()[1]); go(`/g/${g.id}/${g.rounds.length}/${(nextUp(g) || g.players[0]).id}`); },
@@ -216,7 +227,7 @@ const act = {
     const g = games.get(route()[1]); games.delete(g.id); saved = saved.then(() => store.remove(g.id)); up('/');
     toast('Game deleted', 'Undo', () => { const u = g.updated; save(g); g.updated = u; saved = saved.then(() => store.put(structuredClone(g))); render(); });
   },
-  rematch: () => { const g = games.get(route()[1]), n = g.players.map(p => p.name); swap('/g/' + create(n, g.target).id); },
+  rematch: () => { const g = games.get(route()[1]), n = g.players; swap('/g/' + create(n, g.target).id); },
   export: async () => {
     const name = `flip7-backup-${new Date().toISOString().slice(0, 10)}.json`;
     const f = new File([JSON.stringify({ app: 'flip7-tracker', games: [...games.values()] })], name, { type: 'application/json' });
@@ -235,6 +246,50 @@ const act = {
     f.click();
   },
 };
+/* ---- drag to reorder ---- */
+function move(from, to) {
+  const g = games.get(route()[1]), list = g ? g.players : setup.names;
+  if (from === to || to < 0 || to >= list.length) return render();
+  const dealer = g && list[dealerAt(g)];
+  list.splice(to, 0, list.splice(from, 1)[0]);
+  if (g) { const k = list.length; g.shift = ((list.indexOf(dealer) - g.rounds.length) % k + k) % k; save(g); }
+  buzz(8); render();
+}
+let drag = null;
+document.addEventListener('pointerdown', ev => {
+  const grip = ev.target.closest('.grip');
+  if (!grip || drag || ev.button) return;
+  const li = grip.closest('li'), rows = [...li.parentNode.children], sc = li.closest('.scroll'), from = rows.indexOf(li);
+  const step = li.offsetHeight + 6, y0 = ev.clientY, top0 = sc.scrollTop, box = sc.getBoundingClientRect();
+  let y = y0, to = from, raf;
+  grip.setPointerCapture(ev.pointerId); li.classList.add('held'); buzz(8);
+  const frame = () => {
+    if (y < box.top + 50) sc.scrollTop -= 6; else if (y > box.bottom - 50) sc.scrollTop += 6; // long lists scroll at the edges
+    const dy = Math.max(-from * step, Math.min((rows.length - 1 - from) * step, y - y0 + sc.scrollTop - top0));
+    to = from + Math.round(dy / step);
+    rows.forEach((x, i) => x.style.transform = x === li ? `translateY(${dy}px)` : i > from && i <= to ? `translateY(${-step}px)` : i < from && i >= to ? `translateY(${step}px)` : '');
+    raf = requestAnimationFrame(frame);
+  };
+  const end = ok => {
+    if (!drag) return;
+    cancelAnimationFrame(raf); drag = null;
+    if (ok) frame(), cancelAnimationFrame(raf);
+    if (li.isConnected && (!ok || to !== from)) move(from, ok ? to : from);
+    else { li.classList.remove('held'); rows.forEach(x => x.style.transform = ''); }
+  };
+  drag = { id: ev.pointerId, move: v => { y = v; }, end };
+  frame();
+});
+document.addEventListener('pointermove', ev => { if (drag && ev.pointerId === drag.id) drag.move(ev.clientY); });
+document.addEventListener('pointerup', ev => { if (drag && ev.pointerId === drag.id) { drag.move(ev.clientY); drag.end(true); } });
+document.addEventListener('pointercancel', ev => { if (drag && ev.pointerId === drag.id) drag.end(false); });
+document.addEventListener('keydown', ev => {
+  const grip = ev.target.closest?.('.grip'), by = { ArrowUp: -1, ArrowDown: 1 }[ev.key];
+  if (!grip || !by || drag) return;
+  ev.preventDefault(); const i = +grip.dataset.i, n = $app.querySelectorAll('.grip').length, to = Math.max(0, Math.min(n - 1, i + by));
+  move(i, to); $app.querySelectorAll('.grip')[to].focus();
+});
+
 document.addEventListener('click', ev => {
   const b = ev.target.closest('[data-do],[data-go]');
   if (!b || b.disabled) return;

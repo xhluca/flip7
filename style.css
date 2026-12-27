@@ -122,3 +122,7 @@ dialog button:disabled{opacity:.4}
 .keys .bustcard{grid-column:auto}.erase{background:var(--panel);color:var(--ink);display:grid;place-items:center}
 .erase svg{width:32px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 @media (max-width:350px){.sum:not(.isf7):not(.isbust)>span{visibility:hidden;height:0}}
+.hint{color:var(--dim);font-size:15px;margin-bottom:10px}
+.grip{touch-action:none;cursor:grab;color:var(--dim)}
+.seats li{transition:transform .15s}.seats .held{position:relative;z-index:2;transition:none;background:var(--line);box-shadow:0 8px 20px #0007}
+.seats em{font-style:normal;font-size:14px;padding:1px 9px;border-radius:9px;background:var(--deep);color:var(--dim)}
