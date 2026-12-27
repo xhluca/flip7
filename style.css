@@ -58,7 +58,7 @@ h2 small{font:14px system-ui,sans-serif;color:var(--dim);margin-left:6px}
 .lead{text-align:center;color:var(--dim);margin-bottom:12px}
 .nm{display:flex;align-items:center;gap:8px;min-width:0}
 .nm em{flex:none;font-style:normal;font-weight:700;font-size:14px;padding:1px 9px;border-radius:9px;background:var(--deep)}
-.nm .deal{color:var(--dim);font-weight:500}
+.nm .starts{color:var(--dim);font-weight:500}
 .nm .bust,td .bust,dialog .bust{color:#ff9b80}
 .nm .f7{background:var(--gold);color:#3a2600}
 .track{display:block;height:8px;border-radius:4px;background:var(--deep);margin-top:7px;overflow:hidden}

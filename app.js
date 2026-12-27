@@ -79,12 +79,12 @@ function known() {
   return [...c.values()].sort((a, b) => b.n - a.n).map(v => v.name);
 }
 const has = n => setup.names.some(x => x.name.toLowerCase() === n.toLowerCase());
-const seats = (list, removable) => `<p class="hint">Drag to match how you sit around the table. ${removable ? 'The first player deals first, then dealing moves down the list.' : 'Dealing moves down the list each round.'}</p>
+const seats = (list, removable) => `<p class="hint">Drag to match how you sit around the table. ${removable ? 'The first player starts round 1, then the start moves down the list.' : 'The start moves down the list each round.'}</p>
   <ol class="seats">${list.map((p, i) => `<li>${badge(p)}<b class="grow">${esc(p.name)}</b>
-    ${removable ? `<button class="ic" data-do="drop" data-i="${i}" aria-label="Remove ${esc(p.name)}">${icon.x}</button>` : p.deals ? '<em>Dealer</em>' : ''}<button class="ic grip" data-do="grip" data-i="${i}" aria-label="Move ${esc(p.name)}, use the up and down arrow keys">${icon.grip}</button></li>`).join('')}</ol>`;
+    ${removable ? `<button class="ic" data-do="drop" data-i="${i}" aria-label="Remove ${esc(p.name)}">${icon.x}</button>` : p.starts ? '<em>Starts</em>' : ''}<button class="ic grip" data-do="grip" data-i="${i}" aria-label="Move ${esc(p.name)}, use the up and down arrow keys">${icon.grip}</button></li>`).join('')}</ol>`;
 function order(g) {
-  const d = dealerAt(g);
-  return `<section class="screen">${bar('Seating order', '', `/g/${g.id}`)}<div class="scroll">${seats(g.players.map((p, i) => ({ ...p, deals: i === d })), false)}</div>
+  const d = starterAt(g);
+  return `<section class="screen">${bar('Seating order', '', `/g/${g.id}`)}<div class="scroll">${seats(g.players.map((p, i) => ({ ...p, starts: i === d })), false)}</div>
     <footer><button class="go" data-do="up" data-to="/g/${g.id}">Done</button></footer></section>`;
 }
 function newGame() {
@@ -97,12 +97,12 @@ function newGame() {
   </div><footer><button class="go" data-do="start" ${n < 2 ? 'disabled' : ''}>${n < 2 ? 'Add at least 2 players' : `Start with ${n} players`}</button></footer></section>`;
 }
 
-// The deal passes one seat each round; shift keeps the dealer the same person when seats change mid-game.
-const dealerAt = g => (g.rounds.length + (g.shift || 0)) % g.players.length;
+// The start passes one seat each round; shift keeps the starter the same person when seats change mid-game.
+const starterAt = g => (g.rounds.length + (g.shift || 0)) % g.players.length;
 function board(g) {
-  const r = result(g), n = g.rounds.length, dealer = g.players[dealerAt(g)], started = Object.keys(g.draft).length > 0;
+  const r = result(g), n = g.rounds.length, starter = g.players[starterAt(g)], started = Object.keys(g.draft).length > 0;
   const rows = r.standings.map(({ p, t }, i) => {
-    const e = g.draft[p.id], st = r.winner ? '' : e && e.done ? (e.bust ? '<em class="bust">Bust</em>' : `<em class="${isFlip7(e) ? 'f7' : ''}">+${score(e)}</em>`) : dealer.id === p.id ? '<em class="deal">Dealer</em>' : '';
+    const e = g.draft[p.id], st = r.winner ? '' : e && e.done ? (e.bust ? '<em class="bust">Bust</em>' : `<em class="${isFlip7(e) ? 'f7' : ''}">+${score(e)}</em>`) : starter.id === p.id ? '<em class="starts">Starts</em>' : '';
     const inner = `${badge(p)}<span class="grow"><span class="nm"><b>${esc(p.name)}</b>${st}</span><span class="track"><i class="c${p.c}" style="width:${Math.min(100, 100 * t / g.target)}%"></i></span></span><span class="num">${t}</span>`;
     return `<li class="${r.winner && !i ? 'first' : ''}">${r.winner ? `<div class="prow">${inner}</div>` : `<button class="prow" data-go="/g/${g.id}/${n}/${p.id}">${inner}</button>`}</li>`;
   }).join('');
@@ -118,8 +118,7 @@ function board(g) {
 
 const entryOf = (g, i, pid) => (i < g.rounds.length ? g.rounds[i][pid] : g.draft[pid]) || blank();
 const nextUp = (g, pid) => {
-  // Play starts left of the dealer.
-  const k = g.players.length, from = pid ? g.players.findIndex(p => p.id === pid) : dealerAt(g);
+  const k = g.players.length, from = pid ? g.players.findIndex(p => p.id === pid) : starterAt(g) - 1;
   for (let j = 1; j <= k; j++) { const p = g.players[(from + j) % k]; if (!(g.draft[p.id] || {}).done && p.id !== pid) return p; }
   return null;
 };
@@ -250,9 +249,9 @@ const act = {
 function move(from, to) {
   const g = games.get(route()[1]), list = g ? g.players : setup.names;
   if (from === to || to < 0 || to >= list.length) return render();
-  const dealer = g && list[dealerAt(g)];
+  const starter = g && list[starterAt(g)];
   list.splice(to, 0, list.splice(from, 1)[0]);
-  if (g) { const k = list.length; g.shift = ((list.indexOf(dealer) - g.rounds.length) % k + k) % k; save(g); }
+  if (g) { const k = list.length; g.shift = ((list.indexOf(starter) - g.rounds.length) % k + k) % k; save(g); }
   buzz(8); render();
 }
 let drag = null;
