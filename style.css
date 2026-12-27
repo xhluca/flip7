@@ -47,10 +47,10 @@ h2 small{font:14px system-ui,sans-serif;color:var(--dim);margin-left:6px}
 .backup{display:flex;justify-content:center;gap:8px;margin-top:26px}
 .backup button{min-height:44px;padding:0 12px;color:var(--dim);font-size:15px;text-decoration:underline;text-underline-offset:4px}
 
-#add,#typed{display:flex;gap:8px}
-#add input,#typed input{flex:1;min-width:0;height:54px;border-radius:14px;background:var(--card);color:var(--cardink);padding:0 16px;font-size:18px}
+#add{display:flex;gap:8px}
+#add input{flex:1;min-width:0;height:54px;border-radius:14px;background:var(--card);color:var(--cardink);padding:0 16px;font-size:18px}
 #add input::placeholder{color:#55757a}
-#add button,#typed button{min-width:76px;border-radius:14px;background:var(--panel);font-weight:700}
+#add button{min-width:76px;border-radius:14px;background:var(--panel);font-weight:700}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .chips button{min-height:44px;padding:0 16px;border-radius:22px;border:2px solid var(--line);font-weight:600;max-width:100%;overflow:hidden;text-overflow:ellipsis}
 .seats{display:grid;gap:6px}.seats li{display:flex;align-items:center;gap:10px;background:var(--panel);border-radius:14px;padding:6px 6px 6px 12px;min-width:0}
@@ -85,8 +85,6 @@ tbody tr+tr{border-top:1px solid var(--line)}
 .sum{margin:0 16px 10px;min-height:74px;border-radius:16px;background:var(--deep);display:flex;align-items:center;gap:12px;padding:10px 8px 10px 16px;flex:none}
 .sum output{font:400 48px/1 var(--disp);font-variant-numeric:tabular-nums}
 .sum span{flex:1;font-size:15px;line-height:1.25;color:var(--dim)}
-.sum>button{min-height:44px;padding:0 10px;font-size:15px;font-weight:600;text-decoration:underline;text-underline-offset:4px}
-.sum form{flex:1;padding-right:8px}
 .isbust output{color:var(--coral)}
 .isf7{background:var(--gold);color:#3a2600;animation:pop .45s}.isf7 span{color:inherit;font-weight:700}
 @keyframes pop{40%{transform:scale(1.05) rotate(-1deg)}}
@@ -118,3 +116,9 @@ dialog button:disabled{opacity:.4}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.confetti{display:none}}
 .tabs+.list{margin-top:14px}
 .fan .badge{width:30px;height:30px;font-size:15px;border-radius:9px}.fan .badge+.badge{margin-left:-7px}
+.sum .tabs{flex:none;background:var(--bg)}.sum .tabs button{padding:0 13px;font-size:15px}
+.isf7 .tabs button{color:var(--dim)}.isf7 .tabs [aria-pressed=true]{color:var(--cardink)}
+.keys{flex:1;min-height:0;max-height:440px;display:grid;grid-template-columns:repeat(3,1fr);grid-auto-rows:minmax(0,1fr);gap:8px;padding:0 16px}
+.keys .bustcard{grid-column:auto}.erase{background:var(--panel);color:var(--ink);display:grid;place-items:center}
+.erase svg{width:32px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+@media (max-width:350px){.sum:not(.isf7):not(.isbust)>span{visibility:hidden;height:0}}

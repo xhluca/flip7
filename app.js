@@ -9,17 +9,18 @@ const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 const day = t => new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 const icon = {
   back: '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>', more: '<svg viewBox="0 0 24 24"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg>',
-  x: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>', up: '<svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg>',
+  x: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>', erase: '<svg viewBox="0 0 24 24"><path d="M9 5h11v14H9l-6-7zM12 9.5l5 5M17 9.5l-5 5"/></svg>', up: '<svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg>',
 };
 
 let games = new Map(), saved = Promise.resolve();
-let setup = { names: [], target: 200 }, tab = 'games', typing = false, celebrate = '';
+let setup = { names: [], target: 200 }, tab = 'games', view = null, pref = 'cards', celebrate = '';
 
 function save(g) {
   g.updated = Date.now(); games.set(g.id, g);
   const copy = structuredClone(g);
   saved = saved.then(() => store.put(copy)).catch(() => toast("Couldn't save on this phone. Is storage full?"));
 }
+try { if (localStorage.getItem('flip7.entry') === 'type') pref = 'type'; } catch {}
 let toastTimer;
 function toast(msg, label, fn) {
   $toast.innerHTML = `<span>${esc(msg)}</span>${label ? `<button>${esc(label)}</button>` : ''}`;
@@ -31,12 +32,12 @@ function toast(msg, label, fn) {
 /* ---- routing: #/  #/new  #/g/ID  #/g/ID/ROUND/PLAYER ---- */
 const route = () => location.hash.replace(/^#\/?/, '').split('/');
 const go = h => { location.hash = h; };
-const swap = h => { history.replaceState(history.state, '', '#' + h); typing = false; render(); };
+const swap = h => { history.replaceState(history.state, '', '#' + h); view = null; render(); };
 const up = h => { if (history.state && history.state.in) history.back(); else swap(h); };
 if (!history.state) history.replaceState({ in: false }, ''); // where the app was opened: nothing to go back to
 addEventListener('hashchange', () => {
   if (!history.state) history.replaceState({ in: true }, '');
-  typing = false; render();
+  view = null; render();
 });
 
 /* ---- pieces ---- */
@@ -113,16 +114,18 @@ const nextUp = (g, pid) => {
   return null;
 };
 function entry(g, i, p) {
-  const e = entryOf(g, i, p.id), edit = i < g.rounds.length, f7 = isFlip7(e), full = e.n.length === 7, nx = edit ? null : nextUp(g, p.id);
+  const e = entryOf(g, i, p.id), edit = i < g.rounds.length, f7 = isFlip7(e), full = e.n.length === 7, mode = view || (e.typed != null ? 'type' : e.n.length || e.m.length || e.x2 ? 'cards' : pref), nx = edit ? null : nextUp(g, p.id);
   const strip = g.players.map(q => { const d = entryOf(g, i, q.id); return `<button data-do="who" data-p="${q.id}" aria-pressed="${q.id === p.id}">${badge(q, d.done ? ' ok' : '')}<small>${d.done ? (d.bust ? 'Bust' : score(d)) : esc(q.name)}</small></button>`; }).join('');
-  const how = e.bust ? 'No points this round' : e.typed != null ? 'Typed in' : f7 ? 'Flip 7! 15 bonus points' : e.n.length ? `${plural(e.n.length, 'number card')}${e.x2 ? ', doubled' : ''}` : 'Tap the cards they kept';
+  const how = e.bust ? 'No points this round' : e.typed != null ? 'Points this round' : f7 ? 'Flip 7! 15 bonus points' : e.n.length ? `${plural(e.n.length, 'number card')}${e.x2 ? ', doubled' : ''}` : mode === 'type' ? 'Type their points' : 'Tap the cards they kept';
   return `<section class="screen entry">${bar(`${esc(p.name)}<small>Round ${i + 1}</small>`, '', `/g/${g.id}`)}
     <div class="strip">${strip}</div>
-    <div class="sum ${e.bust ? 'isbust' : f7 ? 'isf7' : ''}">${typing ? `<form id="typed"><input id="pts" type="number" inputmode="numeric" min="0" max="999" value="${e.typed ?? ''}" aria-label="Points this round"><button>Set</button></form>`
-      : `<output>${e.bust ? 'Bust' : score(e)}</output><span>${how}</span><button data-do="type">Type score</button>`}</div>
-    <div class="pad">${Array.from({ length: 13 }, (_, k) => `<button class="card k${k}" data-do="n" data-v="${k}" aria-pressed="${e.n.includes(k)}" ${full && !e.n.includes(k) ? 'disabled' : ''}>${k}</button>`).join('')}
+    <div class="sum ${e.bust ? 'isbust' : f7 ? 'isf7' : ''}"><output>${e.bust ? 'Bust' : score(e)}</output><span>${how}</span>
+      <div class="tabs">${[['cards', 'Cards'], ['type', 'Type']].map(([k, t]) => `<button data-do="mode" data-m="${k}" aria-pressed="${mode === k}">${t}</button>`).join('')}</div></div>
+    ${mode === 'type' ? `<div class="keys">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(k => `<button class="card" data-do="key" data-k="${k}">${k}</button>`).join('')}
+      <button class="card bustcard" data-do="bust" aria-pressed="${e.bust}">Bust</button><button class="card" data-do="key" data-k="0">0</button><button class="card erase" data-do="key" data-k="x" aria-label="Erase">${icon.erase}</button></div>`
+    : `<div class="pad">${Array.from({ length: 13 }, (_, k) => `<button class="card k${k}" data-do="n" data-v="${k}" aria-pressed="${e.n.includes(k)}" ${full && !e.n.includes(k) ? 'disabled' : ''}>${k}</button>`).join('')}
       <button class="card bustcard" data-do="bust" aria-pressed="${e.bust}">Bust</button></div>
-    <div class="mods">${MODS.map(m => `<button class="card mod" data-do="m" data-v="${m}" aria-pressed="${e.m.includes(m)}">+${m}</button>`).join('')}<button class="card mod" data-do="x2" aria-pressed="${e.x2}" aria-label="Times 2">×2</button></div>
+    <div class="mods">${MODS.map(m => `<button class="card mod" data-do="m" data-v="${m}" aria-pressed="${e.m.includes(m)}">+${m}</button>`).join('')}<button class="card mod" data-do="x2" aria-pressed="${e.x2}" aria-label="Times 2">×2</button></div>`}
     <footer><button class="go" data-do="next">${edit ? 'Save' : nx ? `Next: ${esc(nx.name)}` : `Finish round ${i + 1}`}</button></footer></section>`;
 }
 
@@ -142,7 +145,6 @@ function render() {
   if (st) { st.scrollLeft = sx || 0; const b = st.querySelector('[aria-pressed=true]'); if (b.offsetLeft < st.scrollLeft || b.offsetLeft + b.offsetWidth > st.scrollLeft + st.clientWidth) st.scrollLeft = b.offsetLeft - 40; }
   if (path !== lastPath) $app.firstElementChild.classList.add('enter');
   lastPath = path;
-  if (typing) { const q = document.getElementById('pts'); q.focus(); q.select(); }
   awake(a === 'g');
 }
 let lock;
@@ -187,10 +189,15 @@ const act = {
   m: d => { change(e => { touch(e); e.m = toggle(e.m, +d.v); }); render(); },
   x2: () => { change(e => { touch(e); e.x2 = !e.x2; }); render(); },
   bust: () => { change(e => { e.typed = null; e.bust = !e.bust; }); render(); },
-  type: () => { typing = true; render(); },
+  mode: d => { view = pref = d.m; try { localStorage.setItem('flip7.entry', pref); } catch {} render(); },
+  key: d => {
+    change(e => {
+      const was = e.typed == null ? '' : String(e.typed), now = d.k === 'x' ? was.slice(0, -1) : was + d.k;
+      if (now.length <= 3) Object.assign(e, blank(), { typed: now === '' ? null : Number(now), done: e.done });
+    });
+    view = 'type'; render();
+  },
   next: () => {
-    const input = document.getElementById('pts');
-    if (input && !setTyped(input.value)) return;
     const [, id, i, pid] = route(), g = change(e => { e.done = true; }), back = '/g/' + id;
     if (+i < g.rounds.length) return up(back);
     const nx = nextUp(g, pid);
@@ -228,21 +235,19 @@ const act = {
     f.click();
   },
 };
-function setTyped(v) {
-  if (v.trim() === '') { typing = false; render(); return false; }
-  const n = Number(v);
-  if (!Number.isInteger(n) || n < 0 || n > 999) { toast('Type a whole number from 0 to 999'); return false; }
-  change(e => { Object.assign(e, blank(), { typed: n }); }); typing = false; return true;
-}
 document.addEventListener('click', ev => {
   const b = ev.target.closest('[data-do],[data-go]');
   if (!b || b.disabled) return;
   if (b.classList.contains('card')) buzz(8);
   if (b.dataset.go) { celebrate = ''; go(b.dataset.go); } else act[b.dataset.do](b.dataset);
 });
+document.addEventListener('keydown', ev => { // a real keyboard works on the number pad too
+  if (!$app.querySelector('.keys') || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+  const k = ev.key === 'Backspace' ? 'x' : /^\d$/.test(ev.key) ? ev.key : null;
+  if (k) { ev.preventDefault(); act.key({ k }); }
+});
 document.addEventListener('submit', ev => {
   ev.preventDefault();
-  if (ev.target.id === 'typed') { if (setTyped(document.getElementById('pts').value)) render(); return; }
   addName(document.getElementById('name').value); render(); document.getElementById('name').focus();
 });
 
